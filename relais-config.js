@@ -12,14 +12,14 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 window.RELAIS_CONFIG = {
   base: 'service',          // 'essai' | 'service'
-  API: 'https://ktrtnujbonwqksomgumt.supabase.co',  // base EN SERVICE (plateforme-demandes-ecoles)
-  CLE: 'sb_publishable_nTCosqebGOjUK3jGwoxhfQ_BnnkRpNn',  // clé publiable, la même que formulaire-v3.html
+  API: 'https://relais.189-105-41-75.sslip.io',  // base EN SERVICE (serveur projets, compatible Supabase)
+  CLE: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk2MDMyNDI3LCJleHAiOjIxMTEzOTI0Mjd9.97ov_A7h_rQttWNw7zHRhfJkJkgyJ-j4eek3m6qS0R4',  // clé publique (anon), la même que formulaire-v3.html
   deploiement: 'D27'        // décision écrite autorisant la base en service (formulaire seul)
 };
 
 (function garde() {
   'use strict';
-  var BASE_EN_SERVICE = 'ktrtnujbonwqksomgumt';
+  var BASE_EN_SERVICE = 'relais.189-105-41-75.sslip.io';  // serveur projets (hors Supabase)
   var c = window.RELAIS_CONFIG, motif = null;
   if (!c.API || !c.CLE) {
     motif = "La base d'essai n'est pas encore configurée (relais-config.js).";
