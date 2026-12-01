@@ -42,7 +42,9 @@
       svg: svg(ROND, '<path d="M12 15v6M9 21h6"/><g class="a" style="transform-origin:12px 15px;transform-box:view-box"><circle cx="12" cy="9" r="6"/></g>') },
     TRAITEMENT_3D: { c: 'var(--sarcelle)', p: 'var(--sarcelle-pale)', anim: 'brume', duree: '1s',
       svg: svg(ROND_JOINT, '<rect x="6" y="9" width="8" height="12" rx="2"/><path d="M8 9V6h4v3M12 6h3"/><g class="a"><circle cx="18" cy="5" r=".9"/><circle cx="20.5" cy="7.5" r=".9"/><circle cx="18.5" cy="9.5" r=".9"/></g>') },
-    TRI: { c: 'var(--encre-doux)', p: '#ebe9e9', anim: 'tremble', duree: '.8s',
+    TROUSSE_SECOURS: { c: 'var(--fait)', p: 'var(--fait-pale)', anim: 'rebond', duree: '.8s',
+      svg: svg(ROND_JOINT, '<g class="a"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M12 10.5v6M9 13.5h6"/></g>') },
+    TRI: { c:'var(--encre-doux)', p: '#ebe9e9', anim: 'tremble', duree: '.8s',
       svg: svg(ROND, '<g class="a"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></g>') }
   };
 
