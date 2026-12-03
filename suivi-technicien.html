@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Relais — suivi du technicien de secteur</title>
+<!--
+  RELAIS — page des techniciens de secteur (D34, 3 déc. 2026).
+  Un technicien d'un service extérieur (DTT) se connecte par lien mail et ne voit que les demandes
+  de ses écoles. Deux appels seulement : rpc/mes_demandes_technicien et rpc/maj_demande_technicien.
+  La base décide de tout (qui est technicien, quelles demandes, quels gestes) : la page ne fait que montrer.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="systeme-design/jetons.css">
+<link rel="stylesheet" href="systeme-design/socle.css">
+<link rel="stylesheet" href="systeme-design/composants.css">
+<link rel="stylesheet" href="systeme-design/verre.css">
+<script src="relais-config.js"></script>
+<style>
+body.verre{ font-size:16px; line-height:1.5 }
+.cadre{ max-width:860px; margin:0 auto; padding:18px 14px 60px }
+.bandeau-tech{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:16px 18px; margin-bottom:14px }
+.bandeau-tech img{ height:44px; width:auto; background:#fff; border-radius:9px; padding:3px 5px }
+.bandeau-tech h1{ font-size:22px; margin:0; line-height:1.2 }
+.bandeau-tech p{ margin:0; font-size:14.5px }
+.bandeau-tech .droite{ margin-left:auto; display:flex; gap:8px }
+.onglets{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px }
+.onglets button{ min-height:44px; padding:0 16px; border-radius:99px; border:1px solid rgba(0,73,97,.25);
+  background:rgba(255,255,255,.7); color:var(--marine-encre); font:inherit; font-weight:600; cursor:pointer }
+.onglets button[aria-pressed=true]{ background:var(--marine-encre); color:#fff; border-color:var(--marine-encre) }
+.onglets b{ font-variant-numeric:tabular-nums; margin-left:6px }
+.dem{ padding:16px 18px; margin-bottom:12px }
+.dem .ligne1{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px }
+.dem h2{ font-size:19px; margin:0 0 2px; color:var(--marine-encre) }
+.num{ font-weight:700; font-variant-numeric:tabular-nums; color:var(--sur-verre-doux); font-size:14px }
+.pastille{ display:inline-block; font-size:13px; font-weight:600; padding:2px 10px; border-radius:99px; background:var(--marine-pale); color:var(--marine-encre); white-space:nowrap }
+.pastille.urgente{ background:#fde4e1; color:#8f1d14 } .pastille.haute{ background:#fff1d1; color:#7a4f00 }
+.pastille.attente{ background:#efe9fb; color:#4b3380 } .pastille.close{ background:#e5f4e4; color:#245c25 }
+.meta{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:4px 18px; margin:10px 0; font-size:15px }
+.meta div span{ color:var(--sur-verre-doux); font-size:13px; display:block }
+.desc{ white-space:pre-wrap; margin:8px 0; padding:10px 12px; background:rgba(255,255,255,.6); border-radius:10px }
+.notes{ margin:8px 0 0; padding:0; list-style:none; font-size:14.5px }
+.notes li{ padding:6px 0; border-top:1px solid rgba(0,73,97,.12) }
+.notes small{ color:var(--sur-verre-doux) }
+.photos{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 }
+.action{ margin-top:12px; padding-top:12px; border-top:1px solid rgba(0,73,97,.15); display:grid; gap:8px }
+.action .rangee{ display:flex; gap:8px; flex-wrap:wrap }
+.action select, .action input, .action textarea{ font:inherit; font-size:16px; min-height:44px; padding:8px 10px;
+  border:1px solid rgba(0,73,97,.3); border-radius:10px; background:#fff; color:#14232b; flex:1 1 200px }
+.action textarea{ min-height:70px; resize:vertical; width:100% }
+.btn{ min-height:44px; padding:0 18px; border-radius:10px; border:0; background:var(--marine-encre); color:#fff; font:inherit; font-weight:600; cursor:pointer }
+.btn.second{ background:rgba(255,255,255,.8); color:var(--marine-encre); border:1px solid var(--marine-encre) }
+.btn.fin{ background:#245c25 }
+.btn:disabled{ opacity:.55; cursor:wait }
+:focus-visible{ outline:3px solid var(--marine-vif); outline-offset:2px }
+.retour{ font-size:14.5px; margin:0 }
+.retour.ok{ color:#245c25 } .retour.ko{ color:#8f1d14 }
+.vide{ padding:22px; text-align:center }
+.connexion{ max-width:460px; margin:60px auto; padding:24px }
+.connexion input{ width:100%; font:inherit; font-size:16px; min-height:44px; padding:8px 12px; border:1px solid rgba(0,73,97,.3); border-radius:10px; margin:8px 0 12px }
+.masque{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0) }
+@media (max-width:600px){ .bandeau-tech .droite{ margin-left:0; width:100% } .dem{ padding:14px } }
+</style>
+</head>
+<body class="verre">
+
+<div id="erreur" class="encart erreur" role="alert" hidden style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(640px,92vw)"></div>
+<div id="arret" class="encart erreur carte-verre" role="alert" hidden style="max-width:560px;margin:60px auto"></div>
+<p class="chargement carte-verre" id="chargement" style="max-width:420px;margin:60px auto;padding:16px">Chargement…</p>
+
+<section class="connexion carte-verre" id="ecran-connexion" hidden>
+  <h1 style="font-size:24px;margin:0 0 8px;color:var(--marine-encre)">Relais — techniciens de secteur</h1>
+  <p>Saisissez votre adresse @saintdenis.re. Vous recevrez un lien qui vous connecte directement, sans mot de passe.</p>
+  <form id="form-connexion" novalidate>
+    <label for="email" class="masque">Adresse email</label>
+    <input type="email" id="email" required autocomplete="email" inputmode="email" placeholder="prenom.nom@saintdenis.re">
+    <button type="submit" class="btn" id="bouton-lien" style="width:100%">Recevoir mon lien</button>
+  </form>
+  <div id="lien-envoye" class="encart info" role="status" hidden>
+    <strong>Regardez votre boîte mail.</strong> Ouvrez le lien depuis cet appareil. Il ne sert qu'une fois.
+  </div>
+</section>
+
+<main class="cadre" id="ecran-travail" hidden>
+  <header class="bandeau-tech">
+    <img src="logo-saint-denis.png" alt="Ville de Saint-Denis" width="30" height="44">
+    <div><h1 id="titre">Mes demandes</h1><p id="sous-titre"></p></div>
+    <div class="droite">
+      <button type="button" class="btn second" id="actualiser">Actualiser</button>
+      <button type="button" class="btn second" id="deconnexion">Se déconnecter</button>
+    </div>
+  </header>
+  <nav class="onglets" aria-label="Filtrer les demandes" id="onglets"></nav>
+  <div id="liste"></div>
+</main>
+
+<script>
+{
+const CONFIG = window.RELAIS_CONFIG || { pret:false, motif:'relais-config.js introuvable.' };
+const API = CONFIG.API, CLE = CONFIG.CLE;
+const CLEF_SESSION = 'relais-technicien' + (CONFIG.suffixeSession || '');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STATUTS = { transmis_externe:'Nouvelle', en_cours:'En cours', planifie:'Programmée', en_attente_pieces:'Attente de pièces',
+  en_attente_devis:'Attente de devis', rouvert:'Rouverte par l’école', en_attente_validation_ecole:'Terminée — l’école doit confirmer',
+  resolu:'Close', annule:'Annulée', archive:'Archivée', nouveau:'Au pôle' };
+const OUVERTS = ['transmis_externe','en_cours','planifie','en_attente_pieces','en_attente_devis','rouvert'];
+const FENETRES = { des_que_possible:'Dès que possible', avant_la_rentree:'Avant la rentrée', pendant_les_vacances:'Pendant les vacances', date_precise:'Date précise' };
+const ONGLETS = [
+  { id:'a-faire', lib:'À traiter', f: d => OUVERTS.includes(d.statut) },
+  { id:'ecole', lib:'Chez l’école', f: d => d.statut === 'en_attente_validation_ecole' },
+  { id:'closes', lib:'Closes (60 jours)', f: d => ['resolu','annule','archive'].includes(d.statut) } ];
+let session = null, donnees = null, onglet = 'a-faire';
+
+function erreur(m){ const e=$('#erreur'); e.textContent=m; e.hidden=false; setTimeout(()=>{ e.hidden=true }, 8000); }
+function date(v){ return v ? new Date(v).toLocaleDateString('fr-FR',{ day:'2-digit', month:'short', year:'numeric' }) : '—'; }
+function jourHeure(v){ return v ? new Date(v).toLocaleString('fr-FR',{ day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; }
+function aujourdhui(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+function lireSession(){ try { return JSON.parse(localStorage.getItem(CLEF_SESSION)||'null'); } catch(e){ return null; } }
+function ecrireSession(s){ try { localStorage.setItem(CLEF_SESSION, JSON.stringify(s)); } catch(e){} }
+function oublierSession(){ try { localStorage.removeItem(CLEF_SESSION); } catch(e){} }
+function jetonsDuLien(){
+  if (!location.hash || location.hash.length < 2) return null;
+  const p = new URLSearchParams(location.hash.substring(1)), acces = p.get('access_token');
+  history.replaceState(null, '', location.pathname);
+  if (!acces){ if (p.get('error_description')) erreur(decodeURIComponent(p.get('error_description'))); return null; }
+  const s = { access_token:acces, refresh_token:p.get('refresh_token'), expire_le:Date.now()+Number(p.get('expires_in')||3600)*1000 };
+  ecrireSession(s); return s;
+}
+async function rafraichir(){
+  if (!session?.refresh_token) return false;
+  const r = await fetch(API+'/auth/v1/token?grant_type=refresh_token', { method:'POST',
+    headers:{ apikey:CLE, 'Content-Type':'application/json' }, body:JSON.stringify({ refresh_token:session.refresh_token }) });
+  if (!r.ok) return false;
+  const j = await r.json();
+  session = { access_token:j.access_token, refresh_token:j.refresh_token, expire_le:Date.now()+Number(j.expires_in||3600)*1000 };
+  ecrireSession(session); return true;
+}
+async function rpc(nom, corps){
+  const lancer = () => fetch(API+'/rest/v1/rpc/'+nom, { method:'POST',
+    headers:{ apikey:CLE, Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json' },
+    body:JSON.stringify(corps||{}) });
+  let r = await lancer();
+  if (r.status === 401 && await rafraichir()) r = await lancer();
+  if (r.status === 401){ oublierSession(); location.reload(); throw new Error('Session expirée'); }
+  if (!r.ok) throw new Error(r.status+' '+(await r.text().catch(()=>'')).slice(0,200));
+  return r.json();
+}
+
+async function charger(){
+  donnees = await rpc('mes_demandes_technicien');
+  $('#chargement').hidden = true;
+  if (!donnees.technicien){
+    $('#ecran-travail').hidden = true;
+    const a = $('#arret'); a.hidden = false;
+    a.innerHTML = '<strong>Cette adresse n’est pas celle d’un technicien de secteur.</strong> '
+      + 'Si vous pensez que c’est une erreur, contactez le Pôle Technique. '
+      + '<p style="margin-top:12px"><button class="btn second" type="button" id="autre">Utiliser une autre adresse</button></p>';
+    $('#autre').addEventListener('click', () => { oublierSession(); location.reload(); });
+    return;
+  }
+  $('#ecran-travail').hidden = false;
+  $('#titre').textContent = donnees.technicien.nom;
+  $('#sous-titre').textContent = 'Technicien de secteur · ' + (donnees.technicien.service || '');
+  rendre();
+}
+
+function rendre(){
+  const ds = donnees.demandes || [];
+  $('#onglets').innerHTML = ONGLETS.map(o => `<button type="button" data-o="${o.id}" aria-pressed="${o.id===onglet}">${esc(o.lib)}<b>${ds.filter(o.f).length}</b></button>`).join('');
+  const liste = ds.filter(ONGLETS.find(o => o.id===onglet).f);
+  $('#liste').innerHTML = liste.length ? liste.map(carte).join('')
+    : `<p class="carte-verre vide">${onglet==='a-faire' ? 'Aucune demande à traiter pour vos écoles.' : 'Rien ici pour le moment.'}</p>`;
+}
+
+function pastilleStatut(s){
+  const cl = s==='en_attente_validation_ecole' ? 'attente' : (['resolu','annule','archive'].includes(s) ? 'close' : '');
+  return `<span class="pastille ${cl}">${esc(STATUTS[s]||s)}</span>`;
+}
+function carte(d){
+  const pr = d.priorite==='urgente' ? '<span class="pastille urgente">Urgente</span>' : d.priorite==='haute' ? '<span class="pastille haute">Priorité haute</span>' : '';
+  const hp = d.hors_presence ? '<span class="pastille haute">Hors présence des élèves</span>' : '';
+  const fen = (FENETRES[d.fenetre]||'') + (d.fenetre==='date_precise' && d.date_souhaitee ? ' : '+date(d.date_souhaitee) : '');
+  const notes = (d.notes||[]).map(n => `<li><small>${esc(n.auteur==='école'?'École':'Intervention')} · ${esc(jourHeure(n.le))}</small><br>${esc(n.contenu)}</li>`).join('');
+  const photos = (d.photos||[]).map((p,i) => `<button type="button" class="btn second" data-photo="${esc(p)}">Photo ${i+1}</button>`).join('');
+  return `<article class="dem carte-verre" data-id="${esc(d.id)}">
+    <div class="ligne1"><span class="num">${esc(d.numero)}</span>${pastilleStatut(d.statut)}${pr}${hp}</div>
+    <h2>${esc(d.ecole.nom)}</h2>
+    <div class="meta">
+      <div><span>Demande</span>${esc(d.type)}</div>
+      <div><span>Où dans l’école</span>${esc(d.localisation||'—')}</div>
+      <div><span>Adresse</span>${esc(d.ecole.adresse||'—')}</div>
+      <div><span>Téléphone de l’école</span>${esc(d.ecole.telephone||'—')}</div>
+      <div><span>Demandeur</span>${esc(d.demandeur.nom||'—')}${d.demandeur.fonction?' ('+esc(d.demandeur.fonction)+')':''}${d.demandeur.tel?' · '+esc(d.demandeur.tel):''}</div>
+      <div><span>Déposée le · souhait</span>${esc(date(d.depose_le))}${fen?' · '+esc(fen):''}</div>
+    </div>
+    <div class="desc">${esc(d.description)}</div>
+    ${photos ? `<div class="photos">${photos}</div>` : ''}
+    ${notes ? `<ul class="notes">${notes}</ul>` : ''}
+    ${OUVERTS.includes(d.statut) ? formulaire(d) : ''}
+  </article>`;
+}
+function formulaire(d){
+  return `<form class="action" data-id="${esc(d.id)}">
+    <div class="rangee">
+      <label class="masque" for="a-${esc(d.id)}">Ce que vous signalez</label>
+      <select id="a-${esc(d.id)}" name="action">
+        <option value="commentaire">Ajouter un commentaire</option>
+        <option value="en_cours">Je prends la demande en charge</option>
+        <option value="programmee">Intervention programmée</option>
+        <option value="attente_pieces">En attente de pièces</option>
+        <option value="attente_devis">En attente de devis</option>
+        <option value="terminee">Intervention terminée</option>
+      </select>
+      <label class="masque" for="j-${esc(d.id)}">Date prévue</label>
+      <input type="date" id="j-${esc(d.id)}" name="date" min="${aujourdhui()}" hidden>
+    </div>
+    <label class="masque" for="c-${esc(d.id)}">Commentaire</label>
+    <textarea id="c-${esc(d.id)}" name="commentaire" maxlength="2000" placeholder="Commentaire (visible par le pôle ; envoyé à l’école si l’intervention est terminée)"></textarea>
+    <div class="rangee"><button type="submit" class="btn">Enregistrer</button></div>
+    <p class="retour" role="status"></p>
+  </form>`;
+}
+
+async function enregistrer(f, confirme){
+  const action = f.action.value, bouton = f.querySelector('button[type=submit]'), retour = f.querySelector('.retour');
+  if (action === 'terminee' && !confirme){
+    retour.className = 'retour';
+    retour.innerHTML = 'L’école recevra un mail pour confirmer la fin. <button type="button" class="btn fin" data-confirme>Confirmer : intervention terminée</button>';
+    return;
+  }
+  bouton.disabled = true; retour.className = 'retour'; retour.textContent = 'Enregistrement…';
+  try {
+    const r = await rpc('maj_demande_technicien', { _id:f.dataset.id, _action:action,
+      _commentaire:f.commentaire.value || null, _date:(action==='programmee' && f.date.value) ? f.date.value : null });
+    if (!r.ok){ retour.className='retour ko'; retour.textContent = r.motif || 'Refusé.'; bouton.disabled=false; return; }
+    await charger();
+    erreurOk('Demande '+r.numero+' enregistrée.');
+  } catch(e){ retour.className='retour ko'; retour.textContent='Échec de l’enregistrement. Réessayez.'; bouton.disabled=false; }
+}
+function erreurOk(m){ const e=$('#erreur'); e.className='encart info'; e.textContent=m; e.hidden=false; setTimeout(()=>{ e.hidden=true; e.className='encart erreur'; }, 4000); }
+
+async function ouvrirPhoto(chemin){
+  try {
+    const lancer = () => fetch(API+'/storage/v1/object/sign/photos-demandes/'+chemin, { method:'POST',
+      headers:{ apikey:CLE, Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json' },
+      body:JSON.stringify({ expiresIn:300 }) });
+    let r = await lancer();
+    if (r.status === 401 && await rafraichir()) r = await lancer();
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    window.open(API+'/storage/v1'+j.signedURL, '_blank', 'noopener');
+  } catch(e){ erreur('Photo indisponible.'); }
+}
+
+document.addEventListener('click', ev => {
+  const o = ev.target.closest('[data-o]'); if (o){ onglet = o.dataset.o; rendre(); return; }
+  const p = ev.target.closest('[data-photo]'); if (p){ ouvrirPhoto(p.dataset.photo); return; }
+  const c = ev.target.closest('[data-confirme]'); if (c){ enregistrer(c.closest('form'), true); }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.name === 'action'){ const f = ev.target.closest('form'); f.date.hidden = ev.target.value !== 'programmee'; f.querySelector('.retour').textContent=''; }
+});
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest('form.action'); if (!f) return;
+  ev.preventDefault(); enregistrer(f, false);
+});
+$('#form-connexion').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const b = $('#bouton-lien'); b.disabled = true; b.textContent = 'Envoi en cours…';
+  try {
+    const retour = location.origin + location.pathname;
+    const r = await fetch(API+'/auth/v1/otp?redirect_to='+encodeURIComponent(retour), { method:'POST',
+      headers:{ apikey:CLE, 'Content-Type':'application/json' },
+      body:JSON.stringify({ email:$('#email').value.trim(), create_user:true }) });
+    if (r.status === 429) erreur('Trop de demandes en peu de temps. Patientez quelques minutes.');
+    else if (!r.ok) erreur('L’envoi a échoué. Vérifiez l’adresse saisie, puis réessayez.');
+    else { $('#form-connexion').hidden = true; $('#lien-envoye').hidden = false; }
+  } catch(e){ erreur('L’envoi a échoué. Vérifiez votre connexion.'); }
+  b.disabled = false; b.textContent = 'Recevoir mon lien';
+});
+$('#deconnexion').addEventListener('click', () => { oublierSession(); location.reload(); });
+$('#actualiser').addEventListener('click', () => charger().catch(() => erreur('Actualisation impossible.')));
+
+(async function demarrer(){
+  if (CONFIG.pret === false){ $('#chargement').hidden = true; const a=$('#arret'); a.hidden=false; a.textContent=CONFIG.motif; return; }
+  session = jetonsDuLien() || lireSession();
+  if (!session){ $('#chargement').hidden = true; $('#ecran-connexion').hidden = false; return; }
+  if (session.expire_le && session.expire_le < Date.now() + 60000) await rafraichir();
+  try { await charger(); }
+  catch(e){ $('#chargement').hidden = true; oublierSession(); $('#ecran-connexion').hidden = false; }
+})();
+}
+</script>
+</body>
+</html>
