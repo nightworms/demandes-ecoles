@@ -850,7 +850,8 @@ function voitAgents() { return ['direction', 'assistante'].includes(moi?.fonctio
 
 async function compterAgents(sansDessin) {
   if (!voitAgents()) return;
-  try { AGENTS_DATA = (await api('rpc/panneau_agents', { method: 'POST', body: '{}' })) || { taches: [], messages: [] }; }
+  try { const r = await api('rpc/panneau_agents', { method: 'POST', body: '{}' });
+        AGENTS_DATA = { taches: r?.taches || [], messages: r?.messages || [] }; }
   catch (e) { return; }   // le poste de travail reste utilisable sans le panneau
   const n = AGENTS_DATA.taches.filter(t => t.statut === 'a_faire').length;
   $('#menu-agents').textContent = n; $('#menu-agents').hidden = !n;

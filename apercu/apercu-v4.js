@@ -209,6 +209,33 @@
         contenu: b._commentaire, created_at: new Date().toISOString() });
       return { ok: true, numero: d.numero };
     },
+    //  D35 : panneau « Agents » (direction, assistante) — une tâche et un message fictifs pour le tutoriel.
+    panneau_agents: function () {
+      if (!MOI || ['direction', 'assistante'].indexOf(MOI.fonction) < 0) return null;
+      if (!AGENTS.taches.length && DEMANDES.length) {
+        var d = DEMANDES.find(function (x) { return x.statut === 'nouveau'; }) || DEMANDES[0];
+        var tri = R.domaines.find(function (x) { return x.code === 'TRI'; });
+        AGENTS.taches.push({ id: 1, type: 'reclasser', statut: 'a_faire', pour: 'assistante', created_at: new Date().toISOString(),
+          texte: 'Exemple : la description parle d’un autre sujet que le thème choisi par l’école. Je propose de la reclasser.',
+          proposition: tri ? { domaine_id: tri.id } : null, demande_id: d.id, numero: d.numero, ecole: ecole(d.ecole_id).nom,
+          domaine_actuel: dom(d.domaine_id).libelle, domaine_propose: tri ? tri.libelle : null });
+        AGENTS.messages.push({ id: 1, auteur: 'Agent Relais', de_agent: true, created_at: new Date().toISOString(),
+          texte: 'Bonjour, je suis l’agent Relais. Posez-moi une question sur une demande, je vous réponds ici.' });
+      }
+      return AGENTS;
+    },
+    traiter_tache: function (b) {
+      var t = AGENTS.taches.find(function (x) { return x.id === b._id; });
+      if (t) { t.statut = b._decision === 'refuser' ? 'refuse' : 'fait'; t.traite_par = MOI.nom; t.traite_le = new Date().toISOString(); }
+      return { ok: true };
+    },
+    ecrire_a_agent: function (b) {
+      AGENTS.messages.push({ id: AGENTS.messages.length + 1, auteur: MOI.nom, de_agent: false, texte: b._texte,
+        numero: b._numero, created_at: new Date().toISOString() });
+      AGENTS.messages.push({ id: AGENTS.messages.length + 1, auteur: 'Agent Relais', de_agent: true, created_at: new Date().toISOString(),
+        texte: '(Aperçu) Dans Relais, l’agent répond ici en général en moins de 10 minutes.' });
+      return { ok: true };
+    },
     valider_demande_pole: function (b) {
       if (!MOI || MOI.fonction !== 'direction')
         return { ok: false, motif: 'La validation est réservée à la direction du pôle.' };
@@ -224,6 +251,7 @@
     }
   };
 
+  var AGENTS = { taches: [], messages: [] };
   function table(nom, u) {
     var filtre = (u.match(/demande_id=eq\.([0-9a-f-]+)/) || [])[1];
     var parDemande = function (l) { return filtre ? l.filter(function (x) { return x.demande_id === filtre; }) : l; };

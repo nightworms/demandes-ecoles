@@ -211,6 +211,23 @@ svg.courbe{ width: 100%; height: 190px; display: block; overflow: visible }
 .note:last-child{ border-bottom: 0 }
 .note .qui{ display: block; margin-bottom: 2px; white-space: normal }
 
+/* D35 : panneau « Agents » (tâches proposées par l'agent Relais, discussion) */
+.fiche .onglets{ margin-left: 0; background: rgba(32,30,29,.07); width: max-content }
+.fiche .onglets button{ color: var(--encre) }
+.tache{ border-left: 4px solid var(--marine); }
+.tache.reclasser{ border-left-color: var(--magenta) }
+.tache .entete-tache{ display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-bottom: 6px; font-size: 13px; color: var(--sur-verre-doux) }
+.tache .entete-tache b{ color: var(--encre); font-size: 14px }
+.tache .lien-dem{ border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--marine-encre); text-decoration: underline; cursor: pointer }
+.tache .actions-tache{ display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px }
+.tache .actions-tache button{ flex: 1 1 140px; min-height: 42px }
+.tache textarea{ width: 100%; min-height: 42px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: 14px; border-radius: 10px; border: 1px solid var(--trait-champ) }
+.tache.traitee{ opacity: .72; border-left-color: rgba(32,30,29,.25) }
+.fil{ display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px }
+.bulle{ max-width: 86%; padding: 9px 12px; border-radius: 14px; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere }
+.bulle .qui{ display: block; font-size: 12px; color: var(--sur-verre-doux); margin-bottom: 2px; white-space: normal }
+.bulle.agent{ align-self: flex-start; background: rgba(255,255,255,.92); border: 1px solid var(--verre-bord) }
+.bulle.humain{ align-self: flex-end; background: var(--marine-pale); }
 body.verre header.haut p{ color: var(--sur-verre-doux); text-shadow: none; opacity: 1 }
 .fiche .barre{ height: auto; min-height: 64px }
 @media (max-width: 1250px){ .graphiques{ grid-template-columns: 1fr 1fr } .graphiques > :last-child{ grid-column: span 2 } }
@@ -291,6 +308,7 @@ body.verre header.haut p{ color: var(--sur-verre-doux); text-shadow: none; opaci
     <a href="#haut-de-page" class="actif" aria-current="page"><svg aria-hidden="true"><use href="#i-bord"/></svg><span class="lib">Poste de travail</span></a>
     <a href="#t-liste"><svg aria-hidden="true"><use href="#i-liste"/></svg><span class="lib">Demandes</span><span class="compte" id="menu-a-prendre" title="À prendre en charge" hidden></span></a>
     <a href="releve-ventilateurs.html"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.5"/><path d="M12 8.5V4.5M13.3 10.8l3.4 2M10.7 10.8l-3.4 2M12 17v4M8 21h8"/></svg><span class="lib">Relevé ventilateurs</span></a>
+    <a href="#agents" id="vers-agents" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg><span class="lib">Agents</span><span class="compte" id="menu-agents" title="Tâches à faire" hidden></span></a>
     <a href="tableau-de-bord-v4-APERCU.html" id="vers-tableau" hidden><svg aria-hidden="true"><use href="#i-graph"/></svg><span class="lib">Tableau de bord</span></a>
     <div class="bas">
       <button type="button" id="exporter"><svg aria-hidden="true"><use href="#i-export"/></svg><span class="lib">Exporter</span></button>
@@ -818,11 +836,124 @@ async function ouvrirFiche(id) {
 
 function fermerFiche() {
   ouverte = null;
+  agentsOuvert = false;
   $('#voile').hidden = true;
   document.body.style.overflow = '';
 }
 $('#voile').addEventListener('click', ev => { if (ev.target === $('#voile')) fermerFiche(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && ouverte) fermerFiche(); });
+
+// ═══ D35 : panneau « Agents » ════════════════════════════════════════════
+//  L'agent Relais (Hermès, lot C) propose des tâches et répond aux messages ; rien n'est appliqué sans clic.
+//  Réservé à la direction et à l'assistante : la base le vérifie de son côté (panneau_agents, traiter_tache).
+let agentsOuvert = false, ongletAgents = 'taches', AGENTS_DATA = { taches: [], messages: [] };
+const TYPES_TACHE = { reclasser: 'Reclasser', appeler: 'Appeler', verifier: 'Vérifier', completer: 'Compléter', autre: 'À faire' };
+function voitAgents() { return ['direction', 'assistante'].includes(moi?.fonction); }
+
+async function compterAgents(sansDessin) {
+  if (!voitAgents()) return;
+  try { const r = await api('rpc/panneau_agents', { method: 'POST', body: '{}' });
+        AGENTS_DATA = { taches: r?.taches || [], messages: r?.messages || [] }; }
+  catch (e) { return; }   // le poste de travail reste utilisable sans le panneau
+  const n = AGENTS_DATA.taches.filter(t => t.statut === 'a_faire').length;
+  $('#menu-agents').textContent = n; $('#menu-agents').hidden = !n;
+  if (agentsOuvert && !sansDessin) dessinerAgents();
+}
+
+async function ouvrirAgents(onglet) {
+  if (onglet) ongletAgents = onglet;
+  agentsOuvert = true; ouverte = { agents: true };
+  $('#voile').hidden = false;
+  document.body.style.overflow = 'hidden';
+  dessinerAgents();
+  await compterAgents();
+}
+
+function dessinerAgents(message, mauvais) {
+  const aFaire = AGENTS_DATA.taches.filter(t => t.statut === 'a_faire');
+  const faites = AGENTS_DATA.taches.filter(t => t.statut !== 'a_faire');
+  const carteTache = t => {
+    const ouverteT = t.statut === 'a_faire';
+    const dem = t.numero ? `<button type="button" class="lien-dem" data-dem="${echapper(t.demande_id)}">${echapper(t.numero)}</button>` : '';
+    const prop = t.type === 'reclasser' && t.domaine_propose
+      ? `<p style="margin:6px 0 0;font-size:14px">Thème actuel : <b>${echapper(t.domaine_actuel || '—')}</b> → proposé : <b>${echapper(t.domaine_propose)}</b></p>` : '';
+    const suite = ouverteT ? `<textarea data-rep="${t.id}" maxlength="2000" aria-label="Commentaire (facultatif)" placeholder="Commentaire pour l'agent (facultatif)"></textarea>
+        <div class="actions-tache">
+          ${t.type === 'reclasser'
+            ? `<button type="button" class="principal" data-t="${t.id}" data-d="valider">Valider le reclassement</button>`
+            : `<button type="button" class="principal" data-t="${t.id}" data-d="fait">C'est fait</button>`}
+          <button type="button" class="discret" data-t="${t.id}" data-d="refuser">${t.type === 'reclasser' ? 'Garder le thème' : 'Pas nécessaire'}</button>
+        </div>`
+      : `<p class="qui" style="margin:6px 0 0;font-size:13px;color:var(--sur-verre-doux)">${t.statut === 'fait' ? 'Fait' : 'Refusé'} par
+          ${echapper(t.traite_par || '—')} · ${echapper(jourHeure(t.traite_le))}${t.reponse ? ' — « ' + echapper(t.reponse) + ' »' : ''}</p>`;
+    return `<div class="carte tache ${echapper(t.type)}${ouverteT ? '' : ' traitee'}">
+        <div class="entete-tache"><b>${echapper(TYPES_TACHE[t.type] || t.type)}</b>${dem}
+          <span>${echapper(t.ecole || '')}</span><span>${echapper(jourHeure(t.created_at))}${t.pour === 'direction' ? ' · pour la direction' : ''}</span></div>
+        <div style="font-size:14.5px;white-space:pre-wrap">${echapper(t.texte)}</div>${prop}${suite}</div>`;
+  };
+  const fil = AGENTS_DATA.messages.map(m => `<div class="bulle ${m.de_agent ? 'agent' : 'humain'}"><span class="qui">${echapper(m.auteur)}
+      · ${echapper(jourHeure(m.created_at))}${m.numero ? ' · ' + echapper(m.numero) : ''}</span>${echapper(m.texte)}</div>`).join('');
+  $('#fiche').innerHTML = `<div class="barre">
+      <div><span class="num">Agent Relais</span><h2 id="fiche-titre">Tâches et discussion</h2></div>
+      <button type="button" id="fermer" aria-label="Fermer">×</button></div>
+    <div class="corps">
+      <div class="onglets" role="tablist" style="margin-bottom:12px">
+        <button type="button" role="tab" data-onglet-agents="taches" aria-selected="${ongletAgents === 'taches'}">Tâches (${aFaire.length})</button>
+        <button type="button" role="tab" data-onglet-agents="discuter" aria-selected="${ongletAgents === 'discuter'}">Discuter</button></div>
+      <div id="agents-erreur" class="encart erreur" role="alert" ${message && mauvais ? '' : 'hidden'}>${message && mauvais ? echapper(message) : ''}</div>
+      <div id="agents-ok" class="encart info" role="status" ${message && !mauvais ? '' : 'hidden'}>${message && !mauvais ? echapper(message) : ''}</div>
+      ${ongletAgents === 'taches' ? `
+        ${aFaire.length ? aFaire.map(carteTache).join('') : '<p class="chargement" style="padding:24px">Aucune tâche à faire.</p>'}
+        ${faites.length ? '<h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--sur-verre-doux);margin:18px 0 8px">Traitées ces 14 derniers jours</h3>' + faites.map(carteTache).join('') : ''}`
+      : `<div class="fil" id="fil">${fil || '<p class="chargement" style="padding:24px">Aucun message. Posez une question ou donnez une consigne à l’agent.</p>'}</div>
+        <form id="form-agent" class="carte">
+          <div class="champ"><label for="msg-agent">Votre message</label>
+            <textarea id="msg-agent" maxlength="4000" required placeholder="Ex : Où en est la demande de l'école Les Camélias ? / Quelles demandes du service 3D attendent depuis longtemps ?"></textarea></div>
+          <div class="champ"><label for="msg-num">Demande concernée <span style="font-weight:400">— facultatif</span></label>
+            <input id="msg-num" maxlength="20" placeholder="DEM-2026-00000" autocomplete="off"></div>
+          <button type="submit" class="principal" id="envoyer-agent">Envoyer à l'agent</button>
+          <p style="font-size:13px;color:var(--sur-verre-doux);margin:8px 0 0">L'agent répond en général en moins de 10 minutes, les jours ouvrés de 7 h à 18 h.
+            Il ne modifie jamais une demande : il propose, vous validez.</p>
+        </form>`}
+    </div>`;
+  $('#fermer').addEventListener('click', fermerFiche);
+  $('#fiche').querySelectorAll('[data-onglet-agents]').forEach(b => b.addEventListener('click', () => {
+    ongletAgents = b.dataset.ongletAgents; dessinerAgents(); }));
+  $('#fiche').querySelectorAll('.lien-dem').forEach(b => b.addEventListener('click', () => {
+    agentsOuvert = false; ouvrirFiche(b.dataset.dem); }));
+  $('#fiche').querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => traiterTache(b)));
+  const fil$ = $('#fil'); if (fil$) fil$.lastElementChild?.scrollIntoView({ block: 'end' });
+  const f = $('#form-agent');
+  if (f) f.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const b = $('#envoyer-agent'); b.disabled = true; b.textContent = 'Envoi…';
+    try {
+      await api('rpc/ecrire_a_agent', { method: 'POST', body: JSON.stringify({ _texte: $('#msg-agent').value, _numero: $('#msg-num').value || null }) });
+      await compterAgents(true); dessinerAgents('Message envoyé à l’agent.');
+    } catch (e) {
+      b.disabled = false; b.textContent = "Envoyer à l'agent";
+      const introuvable = /introuvable/.test(e.message);
+      $('#agents-erreur').textContent = introuvable ? 'Ce numéro de demande est inconnu.' : 'L’envoi a échoué. Réessayez.';
+      $('#agents-erreur').hidden = false;
+    }
+  });
+}
+
+async function traiterTache(b) {
+  const id = Number(b.dataset.t), decision = b.dataset.d;
+  const rep = $(`[data-rep="${id}"]`)?.value || null;
+  $('#fiche').querySelectorAll(`[data-t="${id}"]`).forEach(x => x.disabled = true);
+  try {
+    const r = await api('rpc/traiter_tache', { method: 'POST', body: JSON.stringify({ _id: id, _decision: decision, _reponse: rep }) });
+    await compterAgents(true);
+    if (decision === 'valider') await rafraichirTout();
+    dessinerAgents(r && r.ok === false ? `Déjà traitée par ${r.par || 'quelqu’un d’autre'}.`
+      : decision === 'valider' ? 'Reclassement fait.' : 'Noté.');
+  } catch (e) {
+    dessinerAgents('L’action n’a pas pu être enregistrée : ' + (/close/.test(e.message) ? 'la demande est close.' : 'réessayez.'), true);
+  }
+}
+$('#vers-agents').addEventListener('click', ev => { ev.preventDefault(); ouvrirAgents('taches'); });
 
 function dessinerFiche(d, notes, journal, photos) {
   const e = ecoleDe(d), dom = domaineDe(d);
@@ -1352,6 +1483,7 @@ async function rafraichirTout() {
   dessinerCompteurs();
   dessinerListe();
   dessinerTableau();
+  compterAgents(true);
 }
 
 function brancherFiltres() {
@@ -1463,6 +1595,13 @@ function montrerConnexion(message) {
   dessinerListe();
   brancherTableau();
   dessinerTableau();
+  //  D35 : panneau « Agents » pour la direction et l'assistante ; ?agents ouvre directement (lien des mails).
+  if (voitAgents()) {
+    $('#vers-agents').hidden = false;
+    await compterAgents();
+    const qa = new URLSearchParams(location.search).get('agents');
+    if (qa !== null) ouvrirAgents(qa === 'discuter' ? 'discuter' : 'taches');
+  }
 })();
 </script>
 </body>
